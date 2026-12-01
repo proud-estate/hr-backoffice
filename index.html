@@ -330,7 +330,7 @@ td input.note-in{width:170px;text-align:left}
 <!-- เงินเดือน -->
 <section class="panel" id="tab-payroll" hidden>
   <div class="row"><div style="flex:1 1 260px"><h2>คำนวณเงินเดือน</h2><p class="hint">ระบบดึงการขาด สาย และลาไม่รับค่าจ้างของเดือนนั้นมาหักให้ ช่องรายได้อื่นและภาษีกรอกเองได้</p></div>
-  <div class="row"><label class="f" style="width:170px">เดือน<input id="p-month" type="month"></label><label class="f" style="width:230px">งวด<select id="p-round"><option value="2">สิ้นเดือน (ทุกคน)</option><option value="1">วันที่ 15 (เฉพาะพนักงานรับทุก 15 วัน)</option></select></label></div></div>
+  <div class="row"><label class="f" style="width:170px">เดือน<input id="p-month" type="month"></label><label class="f" style="width:230px">งวด<select id="p-round"><option value="2">สิ้นเดือน (ทุกคน)</option><option value="1">งวด 1–15 (เฉพาะพนักงานรับทุก 15 วัน)</option></select></label><label class="f" style="width:190px">วันที่จ่ายเงินงวดนี้<input id="p-paydate" type="date"></label><span class="hint" id="p-payhint"></span></div></div>
   <div class="tbl"><table id="pay-table"></table></div>
   <p class="hint">สูตร: หักขาดงาน = เงินเดือน ÷ 30 × วัน · หักมาสาย = เงินเดือน ÷ 30 ÷ 8 ÷ 60 × นาที</p>
   <p class="hint">พนักงานรับทุก 15 วัน: แต่ละงวดได้ครึ่งหนึ่งของเงินเดือน ค่าน้ำมัน และค่าโทรศัพท์ หักขาด ลา และสาย ตามวันที่ที่เกิดในงวดนั้น (1–15 หรือ 16–สิ้นเดือน) ส่วนประกันสังคมหักครั้งเดียวในงวดสิ้นเดือน</p>
@@ -340,7 +340,7 @@ td input.note-in{width:170px;text-align:left}
 <!-- สลิป -->
 <section class="panel" id="tab-slips" hidden>
   <div class="no-print"><h2>สลิปเงินเดือน</h2><p class="hint">ติ๊กเลือกพนักงานที่ต้องการ แล้วกดพิมพ์ ระบบจะพิมพ์คนละครึ่งหน้า A4</p></div>
-  <div class="row no-print"><label class="f" style="width:170px">เดือน<input id="sl-month" type="month"></label><label class="f" style="width:230px">งวด<select id="sl-round"><option value="2">สิ้นเดือน (ทุกคน)</option><option value="1">วันที่ 15 (เฉพาะพนักงานรับทุก 15 วัน)</option></select></label>
+  <div class="row no-print"><label class="f" style="width:170px">เดือน<input id="sl-month" type="month"></label><label class="f" style="width:230px">งวด<select id="sl-round"><option value="2">สิ้นเดือน (ทุกคน)</option><option value="1">งวด 1–15 (เฉพาะพนักงานรับทุก 15 วัน)</option></select></label><label class="f" style="width:190px">วันที่จ่ายเงิน<input id="sl-paydate" type="date"></label><span class="hint" id="sl-payhint"></span>
     <button class="btn primary" id="print-btn" type="button">พิมพ์สลิป</button></div>
   <p class="note-print no-print" id="print-note" hidden>ปุ่มพิมพ์ใช้ได้เมื่ออัปโหลดไฟล์นี้ขึ้นเว็บไซต์ของคุณ ในหน้าตัวอย่างนี้ดูหน้าตาสลิปได้อย่างเดียว</p>
   <div class="picker no-print" id="slip-picker"></div>
@@ -411,9 +411,9 @@ function normCompany(id,d){d=d||{};const x=d.data||{};const st0={...DEFAULT_SETT
   if(!st0.qv){if(st0.personalQuota===6)st0.personalQuota=3;st0.qv=2}
   if(st0.qv<3){st0.workDays=6;st0.qv=3}
   if(st0.qv<4){if(st0.holidayQuota===13)st0.holidayQuota=15;st0.qv=4}
-  return {id,settings:st0,
+  return {id,settings:st0,payDates:x.payDates||{},
   employees:x.employees||[],holidays:x.holidays||[],records:x.records||[],extra:x.extra||{}}}
-const rowData=c=>({settings:c.settings,employees:c.employees,holidays:c.holidays,records:c.records,extra:c.extra});
+const rowData=c=>({settings:c.settings,employees:c.employees,holidays:c.holidays,records:c.records,extra:c.extra,payDates:c.payDates||{}});
 const stable=v=>Array.isArray(v)?'['+v.map(stable).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}':JSON.stringify(v);
 const ref=(col,id)=>fdb.collection(col).doc(id);
 function persistDemo(){localSet(DEMO_KEY,JSON.stringify({companies:ROOT.companies}))}
@@ -704,7 +704,18 @@ function calc(e,m,round=2){const semi=e.cycle==='semi';const key=periodKey(m,rou
   const dAbsent=daily*absentD,dUnpaid=daily*unpaidD,dLate=daily/8/60*lateM,noSso=e.sso===false,sso=round===2&&!noSso?Math.min(e.salary,st.ssoCap)*st.ssoRate/100:0;
   const income=base+fuel+phone+(+x.other||0),otherDed=+x.otherDed||0,deduct=dAbsent+dUnpaid+dLate+sso+(+x.tax||0)+otherDed;
   return {x,otherDed,semi,noSso,d1,d2:Math.min(d2,lastDay(m)),base,fuel,phone,absentD,unpaidD,lateM,dAbsent,dUnpaid,dLate,sso,income,deduct,net:income-deduct}}
-function renderPayroll(){const m=$('p-month').value,round=+$('p-round').value,key=periodKey(m,round),list=roundList(round);let T={inc:0,ded:0,net:0};
+// pay date per period: HR sets it (e.g. moved off a weekend); defaults to the 16th for the 1–15 period and the last day of the month otherwise
+const nominalPay=(m,round)=>m+'-'+String(round===1?16:lastDay(m)).padStart(2,'0');
+const payDate=(m,round)=>(S.payDates&&S.payDates[periodKey(m,round)])||nominalPay(m,round);
+function payHint(el,m,round){const d=payDate(m,round),g=new Date(d+'T00:00:00').getDay(),set=S.payDates&&S.payDates[periodKey(m,round)];
+  const wd=new Date(d+'T00:00:00').toLocaleDateString('th-TH',{weekday:'long'});
+  el.innerHTML=`${wd}`+(g===0||g===6?' <span class="pill t-late">ตรงวันหยุดเสาร์-อาทิตย์</span>':'')+(isCoHoliday(d)?' <span class="pill t-late">ตรงวันหยุดบริษัท</span>':'')+(set?'':' <span class="pill">ค่าเริ่มต้น</span>')}
+function setPayDate(m,round,v){S.payDates=S.payDates||{};const k=periodKey(m,round);if(!v||v===nominalPay(m,round))delete S.payDates[k];else S.payDates[k]=v;save()}
+function syncPayInputs(){const pm=$('p-month').value,pr=+$('p-round').value,sm=$('sl-month').value,sr=+$('sl-round').value;
+  if(pm){$('p-paydate').value=payDate(pm,pr);payHint($('p-payhint'),pm,pr)}if(sm){$('sl-paydate').value=payDate(sm,sr);payHint($('sl-payhint'),sm,sr)}}
+$('p-paydate').onchange=()=>{setPayDate($('p-month').value,+$('p-round').value,$('p-paydate').value);syncPayInputs();toast('บันทึกวันที่จ่ายเงินแล้ว')};
+$('sl-paydate').onchange=()=>{setPayDate($('sl-month').value,+$('sl-round').value,$('sl-paydate').value);syncPayInputs();renderSlips();toast('บันทึกวันที่จ่ายเงินแล้ว')};
+function renderPayroll(){syncPayInputs();const m=$('p-month').value,round=+$('p-round').value,key=periodKey(m,round),list=roundList(round);let T={inc:0,ded:0,net:0};
   $('pay-table').innerHTML=`<thead><tr><th>พนักงาน</th><th class="n">เงินเดือน</th><th class="n">ค่าน้ำมัน</th><th class="n">ค่าโทรศัพท์</th><th class="n">รายได้อื่น/OT</th><th class="n">หักขาด+ลาไม่รับค่าจ้าง</th><th class="n">หักมาสาย</th><th class="n">ประกันสังคม</th><th class="n">ภาษี ณ ที่จ่าย</th><th class="n">หักค่าใช้จ่ายอื่นๆ</th><th>หมายเหตุรายการหัก</th><th class="n">รับสุทธิ</th></tr></thead><tbody>${
    list.map(e=>{const c=calc(e,m,round);T.inc+=c.income;T.ded+=c.deduct;T.net+=c.net;
     return `<tr><td>${esc(e.name)} ${c.semi?'<span class="pill t-late">'+c.d1+'–'+c.d2+'</span>':''}</td><td class="n">${money(c.base)}</td><td class="n">${money(c.fuel)}</td><td class="n">${money(c.phone)}</td>
@@ -719,10 +730,10 @@ $('p-month').onchange=renderPayroll;$('p-round').onchange=renderPayroll;
 $('to-slips').onclick=()=>{$('sl-month').value=$('p-month').value;$('sl-round').value=$('p-round').value;roundList(+$('p-round').value).forEach(e=>picks.slip.add(e.id));show('slips')};
 
 /* ---------- slips ---------- */
-function renderSlips(){const m=$('sl-month').value,round=+$('sl-round').value;const list=roundList(round).filter(e=>picks.slip.has(e.id));
+function renderSlips(){syncPayInputs();const m=$('sl-month').value,round=+$('sl-round').value;const list=roundList(round).filter(e=>picks.slip.has(e.id));
   const li=(a,b,neg)=>`<div class="li"><span>${a}</span><em>${neg&&b?'-':''}${money(b)}</em></div>`;
   $('slips').innerHTML=list.map(e=>{const c=calc(e,m,round);const mon=new Date(m+'-01T00:00:00').toLocaleDateString('th-TH',{month:'short',year:'numeric'});
-   return `<article class="slip"><div class="hd"><div><b>${esc(st.company)}</b>ใบแจ้งเงินเดือน (Pay Slip)</div><div class="r">งวด <b style="display:inline;font-size:15px">${c.semi?c.d1+'–'+c.d2+' '+mon:thMonth(m)}</b><br>จ่ายวันที่ ${thDate(m+'-'+String(round===1?15:lastDay(m)))}</div></div>
+   return `<article class="slip"><div class="hd"><div><b>${esc(st.company)}</b>ใบแจ้งเงินเดือน (Pay Slip)</div><div class="r">งวด <b style="display:inline;font-size:15px">${c.semi?c.d1+'–'+c.d2+' '+mon:thMonth(m)}</b><br>จ่ายวันที่ ${thDate(payDate(m,round))}</div></div>
    <div class="who"><div><span>รหัส</span> ${esc(e.id)}</div><div><span>ชื่อ</span> ${esc(e.name)}</div><div><span>แผนก</span> ${esc(e.dept)}</div><div><span>ตำแหน่ง</span> ${esc(e.pos)}</div><div><span>วันเริ่มงาน</span> ${e.start?thDate(e.start):'–'}</div><div style="grid-column:1/-1"><span>โอนเข้าบัญชี</span> ${esc(e.bank)}</div></div>
    <div class="cols"><div><h4>รายได้</h4>${li(c.semi?'เงินเดือน (ครึ่งเดือน)':'เงินเดือน',c.base)}${li('ค่าน้ำมัน',c.fuel)}${li('ค่าโทรศัพท์',c.phone)}${li('รายได้อื่น / OT',+c.x.other||0)}<div class="tot"><span>รวมรายได้</span><span>${money(c.income)}</span></div></div>
    <div><h4>รายการหัก</h4>${li(`ขาดงาน ${c.absentD} วัน`,c.dAbsent,1)}${li(`ลาไม่รับค่าจ้าง ${c.unpaidD} วัน`,c.dUnpaid,1)}${li(`มาสาย ${c.lateM} นาที`,c.dLate,1)}${c.noSso?li('ประกันสังคม (ไม่มี)',0,1):li(round===1?'ประกันสังคม (หักงวดสิ้นเดือน)':`ประกันสังคม ${st.ssoRate}%`,c.sso,1)}${li('ภาษีหัก ณ ที่จ่าย',+c.x.tax||0,1)}${li('หักค่าใช้จ่ายอื่นๆ'+(c.x.dedNote?' ('+esc(c.x.dedNote)+')':''),c.otherDed,1)}<div class="tot"><span>รวมรายการหัก</span><span>${money(c.deduct)}</span></div></div></div>
