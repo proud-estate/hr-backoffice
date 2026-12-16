@@ -280,10 +280,10 @@ td input.note-in{width:170px;text-align:left}
     <label class="f">ลากิจ / ปี<input id="s-pers" type="number" min="0"></label>
     <label class="f">ลาพักร้อน / ปี<input id="s-vac" type="number" min="0"></label>
     <label class="f">ประกันสังคม (%)<input id="s-sso" type="number" step="0.1" min="0"></label>
-    <label class="f">ฐานเงินเดือนสูงสุดประกันสังคม<input id="s-cap" type="number" min="0"></label>
+    <label class="f">ฐานค่าจ้างสูงสุดประกันสังคม (ตามกฎหมาย)<input id="s-cap" type="text" readonly tabindex="-1"></label>
     <label class="f">วันทำงานต่อสัปดาห์<select id="s-wd"><option value="6">จันทร์–เสาร์ (6 วัน)</option><option value="5">จันทร์–ศุกร์ (5 วัน)</option></select></label>
   </div>
-  <p class="hint">ตรวจสอบอัตราและเพดานประกันสังคมล่าสุดกับสำนักงานประกันสังคมก่อนใช้งานจริง</p>
+  <p class="hint" id="sso-hint"></p>
   <div id="hol-summary" class="msg ok"></div>
   <div class="row"><div style="flex:1 1 260px"><h3 id="pub-title">วันหยุดนักขัตฤกษ์</h3><p class="hint" id="pub-hint">ติ๊กวันที่บริษัทหยุด วันที่ไม่ติ๊ก พนักงานมาทำงานตามปกติ และใช้โควตาวันหยุดประเพณีลาแทนได้</p></div>
     <div class="row"><button class="btn small" type="button" id="pub-all">ติ๊กทั้งหมด</button><button class="btn small" type="button" id="pub-none">ล้าง</button></div></div>
@@ -391,7 +391,11 @@ td input.note-in{width:170px;text-align:left}
 const KEY='hr-payroll-v2';
 const TYPES={holiday:{t:'วันหยุดประเพณี',u:'วัน'},sick:{t:'ลาป่วย',u:'วัน'},personal:{t:'ลากิจ',u:'วัน'},vacation:{t:'ลาพักร้อน',u:'วัน'},unpaid:{t:'ลาไม่รับค่าจ้าง',u:'วัน'},absent:{t:'ขาดงาน',u:'วัน'},late:{t:'มาสาย',u:'นาที'}};
 const now=new Date(); const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-const DEFAULT_SETTINGS=()=>({company:'',year:now.getFullYear(),holidayQuota:15,sickQuota:30,personalQuota:3,vacationQuota:6,ssoRate:5,ssoCap:15000,workDays:6});
+// Social security wage base by year (Ministerial Regulation, Royal Gazette 12 Dec 2025): min 1,650; max 17,500 for 2026–2028, 20,000 for 2029–2031, 23,000 from 2032
+const ssoCapFor=y=>{y=+y;return y>=2032?23000:y>=2029?20000:y>=2026?17500:15000};
+const SSO_MIN=1650;
+const ssoBase=(salary,y)=>salary<=0?0:Math.min(Math.max(salary,SSO_MIN),ssoCapFor(y));
+const DEFAULT_SETTINGS=()=>({company:'',year:now.getFullYear(),holidayQuota:15,sickQuota:30,personalQuota:3,vacationQuota:6,ssoRate:5,workDays:6});
 const newCompany=(id,name)=>({id,settings:{...DEFAULT_SETTINGS(),company:name,qv:4},employees:[],holidays:[],records:[],extra:{}});
 const EMPTY=()=>({current:null,companies:[]});
 /* ---------- data layer: Firebase when config.js is filled in, otherwise demo mode in this browser ---------- */
@@ -514,7 +518,7 @@ $('emp-form').onsubmit=ev=>{ev.preventDefault();const id=$('e-id').value.trim();
   save();flash($('e-msg'),editing?'บันทึกการแก้ไขแล้ว':'เพิ่ม '+d.name+' แล้ว');resetEmpForm();renderCoBar();renderEmployees()};
 
 /* ---------- holidays & settings ---------- */
-const sMap={co:'company',year:'year',hq:'holidayQuota',sick:'sickQuota',pers:'personalQuota',vac:'vacationQuota',sso:'ssoRate',cap:'ssoCap',wd:'workDays'};
+const sMap={co:'company',year:'year',hq:'holidayQuota',sick:'sickQuota',pers:'personalQuota',vac:'vacationQuota',sso:'ssoRate',wd:'workDays'};
 const fixedThisYear=()=>S.holidays.filter(h=>h.date.startsWith(String(st.year)));
 // The 13 core traditional holidays the company uses each year. A core day that falls on a weekly day off gets a substitute on the next working day (labour law), so the total stays 13 working days.
 const PUB={2026:{official:true,list:[['01-01','วันขึ้นปีใหม่'],['03-03','วันมาฆบูชา'],['04-06','วันจักรี'],['04-13','วันสงกรานต์'],['04-14','วันสงกรานต์'],['04-15','วันสงกรานต์'],
@@ -533,7 +537,8 @@ const isCoHoliday=ds=>S.holidays.some(h=>h.date===ds);
 const workDaysIn=(a,b)=>daysBetween(a,b).filter(d=>!isOffDay(d)&&!isCoHoliday(d));
 const rangeText=(a,b)=>!b||a===b?thDate(a):thDate(a)+' – '+thDate(b);
 const newGroupId=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-function renderHolidays(){Object.entries(sMap).forEach(([k,v])=>$('s-'+k).value=st[v]);
+function renderHolidays(){Object.entries(sMap).forEach(([k,v])=>$('s-'+k).value=st[v]);$('s-cap').value=ssoCapFor(st.year).toLocaleString('th-TH')+' บาท';
+  $('sso-hint').textContent=`ปี ${+st.year+543} ฐานค่าจ้างประกันสังคม ${SSO_MIN.toLocaleString('th-TH')}–${ssoCapFor(st.year).toLocaleString('th-TH')} บาท หักสูงสุดคนละ ${(ssoCapFor(st.year)*st.ssoRate/100).toLocaleString('th-TH')} บาทต่อเดือน (ตามกฎกระทรวง ปี 2569–2571: 17,500 · 2572–2574: 20,000 · ตั้งแต่ 2575: 23,000) ระบบเลือกเพดานตามปีของงวดเงินเดือนให้อัตโนมัติ`;
   const pubs=pubList(),pubDates=new Set(pubs.map(x=>x.date)),P=PUB[+st.year];
   const initKey='pub13_'+st.year;
   if(P&&!st[initKey]){S.holidays=S.holidays.filter(h=>!(h.pub&&h.date.startsWith(String(st.year))&&!pubDates.has(h.date)));
@@ -701,7 +706,7 @@ function calc(e,m,round=2){const semi=e.cycle==='semi';const key=periodKey(m,rou
   const sum=t=>S.records.filter(r=>{if(r.emp!==e.id||r.type!==t||!r.date.startsWith(m))return false;const d=+r.date.slice(8,10);return d>=d1&&d<=d2}).reduce((a,r)=>a+effAmt(r),0);
   const f=semi?0.5:1,base=e.salary*f,fuel=e.fuel*f,phone=e.phone*f;
   const daily=e.salary/30,absentD=sum('absent'),unpaidD=sum('unpaid'),lateM=sum('late');
-  const dAbsent=daily*absentD,dUnpaid=daily*unpaidD,dLate=daily/8/60*lateM,noSso=e.sso===false,sso=round===2&&!noSso?Math.min(e.salary,st.ssoCap)*st.ssoRate/100:0;
+  const dAbsent=daily*absentD,dUnpaid=daily*unpaidD,dLate=daily/8/60*lateM,noSso=e.sso===false,sso=round===2&&!noSso?Math.round(ssoBase(e.salary,m.slice(0,4))*st.ssoRate)/100:0;
   const income=base+fuel+phone+(+x.other||0),otherDed=+x.otherDed||0,deduct=dAbsent+dUnpaid+dLate+sso+(+x.tax||0)+otherDed;
   return {x,otherDed,semi,noSso,d1,d2:Math.min(d2,lastDay(m)),base,fuel,phone,absentD,unpaidD,lateM,dAbsent,dUnpaid,dLate,sso,income,deduct,net:income-deduct}}
 // pay date per period: HR sets it (e.g. moved off a weekend); defaults to the 16th for the 1–15 period and the last day of the month otherwise
