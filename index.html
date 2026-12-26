@@ -185,6 +185,7 @@ td input.note-in{width:170px;text-align:left}
 .letter tr.t td{border-top:1px solid #111;font-weight:600}
 .letter .sign{margin:40px 0 0 auto;width:62%;text-align:center;line-height:1.9}
 .letter .stamp{display:inline-block;margin-top:18px;border:1px dashed #999;color:#999;font-size:12px;padding:16px 22px;border-radius:50%}
+.otherrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:8px}
 .letter .miss{background:#fff3cd;color:#7a5600;padding:0 4px;border-radius:3px}
 @media print{.letter .miss{background:none;color:#111}.letterwrap{padding:0;border:0;background:#fff;overflow:visible}.letter{min-height:0;box-shadow:none;width:auto;max-width:none;padding:4mm 8mm;font-size:15px}.letter .sign{margin-top:30px}}
 </style>
@@ -380,6 +381,13 @@ td input.note-in{width:170px;text-align:left}
     <label class="f">ออกให้เพื่อ<input id="c-purpose" list="dl-purpose" placeholder="เช่น ประกอบการขอสินเชื่อ"></label>
     <label class="chk"><input id="c-allow" type="checkbox" checked><span>แสดงค่าน้ำมันและค่าโทรศัพท์<small>แยกรายการ และรวมเป็นรายได้ต่อเดือน</small></span></label>
   </div>
+  <h3 class="no-print">ค่าล่วงเวลาและรายได้อื่นๆ (จำไว้ให้แต่ละพนักงาน)</h3>
+  <div class="grid no-print">
+    <label class="f">ค่าล่วงเวลา (OT) เฉลี่ยต่อเดือน (บาท)<input id="c-ot" type="number" min="0" step="1" placeholder="0"></label>
+    <div class="f" style="grid-column:span 2;justify-content:flex-end"><span id="c-ot-hint" class="hint"></span></div>
+  </div>
+  <div class="no-print" id="c-others"></div>
+  <div class="row no-print"><button class="btn small" type="button" id="c-add-other">+ เพิ่มรายได้อื่น</button><span class="hint">เช่น ค่าคอมมิชชัน ค่าตำแหน่ง ค่าครองชีพ เบี้ยขยัน</span></div>
   <datalist id="dl-purpose"><option value="ประกอบการขอสินเชื่อกับธนาคาร"><option value="ประกอบการขอวีซ่า"><option value="ประกอบการเช่าที่พักอาศัย"><option value="ประกอบการสมัครบัตรเครดิต"></datalist>
   <h3 class="no-print">หัวจดหมายและผู้ลงนาม (บันทึกแยกแต่ละบริษัท)</h3>
   <div class="grid no-print">
@@ -807,14 +815,33 @@ function bahtText(n){n=Math.round((+n||0)*100)/100;if(n===0)return 'ศูนย
 const thLong=d=>d?new Date(d+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}):'';
 let certEmp=null;
 const certLetter=()=>{st.letter=st.letter||{};return st.letter};
+function certExtra(id){const L=certLetter();L.emp=L.emp||{};L.emp[id]=L.emp[id]||{ot:0,others:[]};return L.emp[id]}
+// average of "other income / OT" entered on the payroll page over the 6 months before the letter date
+function otAverage(id){const d=new Date(($('c-date').value||isoD(now))+'T00:00:00');let sum=0;const months=[];
+  for(let i=1;i<=6;i++){const m=new Date(d.getFullYear(),d.getMonth()-i,1);const k=m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0');months.push(k);
+    [k,k+'#1'].forEach(key=>{const x=(S.extra[key]||{})[id];if(x)sum+=(+x.other||0)})}
+  return {avg:Math.round(sum/6),sum,from:months[5],to:months[0]}}
+function renderOthers(){const e=emp($('c-emp').value);if(!e){$('c-others').innerHTML='';return}const X=certExtra(e.id);
+  $('c-ot').value=X.ot||'';const a=otAverage(e.id);
+  $('c-ot-hint').innerHTML=a.sum>0?`รายได้อื่น/OT จากหน้าเงินเดือน ${thMonth(a.from)} – ${thMonth(a.to)} รวม ${money(a.sum)} บาท เฉลี่ย ${money(a.avg)} บาท/เดือน <button class="btn small" type="button" id="c-ot-use">ใช้ค่าเฉลี่ยนี้</button>`:'ยังไม่มีรายได้อื่น/OT ที่บันทึกในหน้าเงินเดือน 6 เดือนล่าสุด กรอกเองได้';
+  if($('c-ot-use'))$('c-ot-use').onclick=()=>{X.ot=a.avg;save();renderOthers();renderLetter()};
+  $('c-others').innerHTML=X.others.map((o,i)=>`<div class="otherrow"><label class="f">ชื่อรายได้<input data-on="${i}" value="${esc(o.name)}" placeholder="เช่น ค่าคอมมิชชันเฉลี่ย"></label><label class="f">บาทต่อเดือน<input data-oa="${i}" type="number" min="0" value="${o.amount||''}"></label><button class="btn small danger" type="button" data-od="${i}">ลบ</button></div>`).join('');
+  $('c-others').querySelectorAll('[data-on]').forEach(inp=>{inp.oninput=()=>{X.others[+inp.dataset.on].name=inp.value;renderLetter()};inp.onchange=()=>save()});
+  $('c-others').querySelectorAll('[data-oa]').forEach(inp=>{inp.oninput=()=>{X.others[+inp.dataset.oa].amount=+inp.value||0;renderLetter()};inp.onchange=()=>save()});
+  $('c-others').querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{X.others.splice(+b.dataset.od,1);save();renderOthers();renderLetter()})}
+$('c-add-other').onclick=()=>{const e=emp($('c-emp').value);if(!e)return;certExtra(e.id).others.push({name:'',amount:0});renderOthers();const ins=$('c-others').querySelectorAll('[data-on]');if(ins.length)ins[ins.length-1].focus()};
+$('c-ot').oninput=()=>{const e=emp($('c-emp').value);if(!e)return;certExtra(e.id).ot=+$('c-ot').value||0;renderLetter()};$('c-ot').onchange=()=>save();
 function renderCert(){const sel=$('c-emp');const keep=certEmp||sel.value;sel.innerHTML=S.employees.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join('');
   if(S.employees.some(e=>e.id===keep))sel.value=keep;certEmp=null;
   const L=certLetter();$('c-addr').value=L.addr||'';$('c-tax').value=L.tax||'';$('c-tel').value=L.tel||'';$('c-signer').value=L.signer||'';$('c-signpos').value=L.signpos||'';
   if(!$('c-date').value)$('c-date').value=now.toISOString().slice(0,10);
-  $('c-print').hidden=framed;renderLetter()}
+  $('c-print').hidden=framed;renderOthers();renderLetter()}
 function renderLetter(){const e=emp($('c-emp').value),L=certLetter(),box=$('c-letter');
   if(!e){box.innerHTML='<p>ยังไม่มีพนักงานในบริษัทนี้ เพิ่มพนักงานที่หน้า พนักงาน ก่อน</p>';$('c-note').textContent='';return}
-  const miss=t=>`<span class="miss">${t}</span>`,allow=$('c-allow').checked,total=e.salary+(allow?(e.fuel||0)+(e.phone||0):0);
+  const miss=t=>`<span class="miss">${t}</span>`,allow=$('c-allow').checked,X=certExtra(e.id);
+  const lines=[['เงินเดือน',e.salary]];if(allow&&e.fuel)lines.push(['ค่าน้ำมัน',e.fuel]);if(allow&&e.phone)lines.push(['ค่าโทรศัพท์',e.phone]);
+  if(X.ot>0)lines.push(['ค่าล่วงเวลา (OT) เฉลี่ยต่อเดือน',X.ot]);X.others.filter(o=>o.amount>0).forEach(o=>lines.push([o.name||'รายได้อื่น',o.amount]));
+  const total=lines.reduce((a,l)=>a+l[1],0);
   const name=($('c-title').value||'')+e.name,idno=$('c-idno').value.trim(),purpose=$('c-purpose').value.trim();
   const lacks=[!e.start&&'วันเริ่มงาน',!e.pos&&'ตำแหน่ง',!L.signer&&'ชื่อผู้ลงนาม'].filter(Boolean);
   $('c-note').textContent=lacks.length?'ยังไม่มี: '+lacks.join(', ')+' (กรอกที่หน้าพนักงานหรือช่องด้านบน)':'';
@@ -823,11 +850,11 @@ function renderLetter(){const e=emp($('c-emp').value),L=certLetter(),box=$('c-le
    <div class="meta"><span>${$('c-no').value.trim()?'เลขที่ '+esc($('c-no').value.trim()):''}</span><span>วันที่ ${thLong($('c-date').value)}</span></div>
    <h1>หนังสือรับรองเงินเดือน</h1>
    <p>หนังสือฉบับนี้ออกให้เพื่อรับรองว่า <b>${esc(name)}</b>${idno?` เลขประจำตัวประชาชน/หนังสือเดินทาง ${esc(idno)}`:''} เป็นพนักงานของ${esc(st.company)} เริ่มปฏิบัติงานตั้งแต่วันที่ ${e.start?thLong(e.start):miss('(วันเริ่มงาน)')} จนถึงปัจจุบัน${tenureTxt?` รวมอายุงาน ${tenureTxt}`:''} ปัจจุบันดำรงตำแหน่ง ${e.pos?esc(e.pos):miss('(ตำแหน่ง)')}${e.dept?` สังกัด${esc(e.dept)}`:''} ได้รับเงินเดือนเดือนละ ${money(e.salary)} บาท (${bahtText(e.salary)})</p>
-   ${allow&&((e.fuel||0)+(e.phone||0))>0?`<table><tr><td>เงินเดือน</td><td class="n">${money(e.salary)}</td><td>บาท</td></tr>${e.fuel?`<tr><td>ค่าน้ำมัน</td><td class="n">${money(e.fuel)}</td><td>บาท</td></tr>`:''}${e.phone?`<tr><td>ค่าโทรศัพท์</td><td class="n">${money(e.phone)}</td><td>บาท</td></tr>`:''}<tr class="t"><td>รวมรายได้ต่อเดือน</td><td class="n">${money(total)}</td><td>บาท</td></tr></table>
+   ${lines.length>1?`<table>${lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n">${money(l[1])}</td><td>บาท</td></tr>`).join('')}<tr class="t"><td>รวมรายได้ต่อเดือน</td><td class="n">${money(total)}</td><td>บาท</td></tr></table>
    <p>รวมรายได้ต่อเดือนทั้งสิ้น ${money(total)} บาท (${bahtText(total)})</p>`:''}
    <p>${purpose?`หนังสือรับรองฉบับนี้ออกให้เพื่อ${esc(purpose.replace(/^เพื่อ/,''))} `:''}จึงออกหนังสือรับรองฉบับนี้ไว้เป็นหลักฐาน</p>
    <div class="sign">ขอแสดงความนับถือ<br><br><br>ลงชื่อ ......................................................<br>( ${L.signer?esc(L.signer):miss('ชื่อผู้ลงนาม')} )<br>${L.signpos?esc(L.signpos):''}<br>${esc(st.company)}<br><span class="stamp">ประทับตราบริษัท</span></div>`}
-['c-emp','c-title','c-date','c-allow'].forEach(i=>$(i).onchange=renderLetter);['c-idno','c-no','c-purpose'].forEach(i=>$(i).oninput=renderLetter);
+['c-title','c-allow'].forEach(i=>$(i).onchange=renderLetter);$('c-emp').onchange=()=>{renderOthers();renderLetter()};$('c-date').onchange=()=>{renderOthers();renderLetter()};['c-idno','c-no','c-purpose'].forEach(i=>$(i).oninput=renderLetter);
 [['c-addr','addr'],['c-tax','tax'],['c-tel','tel'],['c-signer','signer'],['c-signpos','signpos']].forEach(([i,k])=>{$(i).oninput=()=>{certLetter()[k]=$(i).value.trim();renderLetter()};$(i).onchange=()=>save()});
 $('c-print').onclick=()=>window.print();
 
