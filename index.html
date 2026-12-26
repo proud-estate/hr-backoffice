@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>ระบบ HR และเงินเดือน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Sarabun:wght@400;600&display=swap">
 <style>
 /* Layout: ledger-style office tool — one header band, tab rail, single working column of panels */
 :root{
@@ -161,12 +161,32 @@ td input.note-in{width:170px;text-align:left}
 @media print{
   @page{size:A4;margin:10mm}
   body{background:#fff}
-  #auth,header.top,.no-print,section.panel:not(#tab-slips){display:none!important}
+  #auth,header.top,.no-print,.demo-note,#toast,section.panel:not(.print-target){display:none!important}
   main .wrap{padding:0}
-  #tab-slips{border:0;padding:0;background:#fff}
+  section.panel.print-target{border:0;padding:0;background:#fff}
+  .letterwrap{padding:0;background:#fff;border:0}
+  .letter{box-shadow:none;border:0;max-width:none;width:auto;min-height:0;padding:8mm 10mm}
   .slip{border:1px solid #999;max-width:none;page-break-inside:avoid;break-inside:avoid;margin-bottom:6mm}
   .slips{gap:0}
 }
+</style>
+<style>
+.letterwrap{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:20px;overflow-x:auto}
+.letter{background:#fff;color:#111;width:210mm;max-width:100%;min-height:280mm;margin:0 auto;padding:22mm 20mm;box-shadow:0 2px 12px rgba(0,0,0,.12);font-family:"Sarabun","IBM Plex Sans Thai",sans-serif;font-size:15.5px;line-height:1.75}
+.letter .lh{text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:18px}
+.letter .lh b{display:block;font-size:21px;font-weight:600}
+.letter .lh small{display:block;font-size:13.5px;color:#333;line-height:1.5}
+.letter .meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.letter h1{text-align:center;font-size:20px;font-weight:600;margin:8px 0 18px;font-family:inherit}
+.letter p{margin:0 0 12px;text-indent:2.5em;text-align:justify}
+.letter table{width:auto;margin:6px 0 14px 2.5em;border-collapse:collapse;font-size:15px}
+.letter td{border:0;padding:2px 14px 2px 0;white-space:nowrap}
+.letter td.n{text-align:right;font-variant-numeric:tabular-nums;font-family:inherit}
+.letter tr.t td{border-top:1px solid #111;font-weight:600}
+.letter .sign{margin:40px 0 0 auto;width:62%;text-align:center;line-height:1.9}
+.letter .stamp{display:inline-block;margin-top:18px;border:1px dashed #999;color:#999;font-size:12px;padding:16px 22px;border-radius:50%}
+.letter .miss{background:#fff3cd;color:#7a5600;padding:0 4px;border-radius:3px}
+@media print{.letter .miss{background:none;color:#111}.letterwrap{padding:0;border:0;background:#fff;overflow:visible}.letter{min-height:0;box-shadow:none;width:auto;max-width:none;padding:4mm 8mm;font-size:15px}.letter .sign{margin-top:30px}}
 </style>
 <style>body{margin:0}[hidden]{display:none!important}</style>
 </head>
@@ -225,6 +245,7 @@ td input.note-in{width:170px;text-align:left}
       <button role="tab" data-tab="records">บันทึกลา / ขาด / สาย</button>
       <button role="tab" data-tab="payroll">เงินเดือน</button>
       <button role="tab" data-tab="slips">สลิปเงินเดือน</button>
+      <button role="tab" data-tab="cert">หนังสือรับรองเงินเดือน</button>
       <button role="tab" data-tab="users">ผู้ใช้และสำรองข้อมูล</button>
     </nav>
   </div>
@@ -345,6 +366,31 @@ td input.note-in{width:170px;text-align:left}
   <p class="note-print no-print" id="print-note" hidden>ปุ่มพิมพ์ใช้ได้เมื่ออัปโหลดไฟล์นี้ขึ้นเว็บไซต์ของคุณ ในหน้าตัวอย่างนี้ดูหน้าตาสลิปได้อย่างเดียว</p>
   <div class="picker no-print" id="slip-picker"></div>
   <div class="slips" id="slips"></div>
+</section>
+
+<!-- หนังสือรับรองเงินเดือน -->
+<section class="panel" id="tab-cert" hidden>
+  <div class="no-print"><h2>หนังสือรับรองเงินเดือน</h2><p class="hint">เลือกพนักงาน ระบบดึงชื่อ ตำแหน่ง แผนก วันเริ่มงาน และเงินเดือนมาให้ ตรวจตัวอย่างด้านล่างแล้วกดพิมพ์ ข้อมูลบริษัทและผู้ลงนามบันทึกไว้ใช้ครั้งต่อไป</p></div>
+  <div class="grid no-print">
+    <label class="f">พนักงาน<select id="c-emp"></select></label>
+    <label class="f">คำนำหน้า<select id="c-title"><option value="นาย">นาย</option><option value="นาง">นาง</option><option value="นางสาว">นางสาว</option><option value="">ไม่ใส่ (ชื่อมีคำนำหน้าแล้ว)</option></select></label>
+    <label class="f">เลขบัตรประชาชน / พาสปอร์ต (ไม่บังคับ ไม่บันทึก)<input id="c-idno" autocomplete="off"></label>
+    <label class="f">เลขที่หนังสือ<input id="c-no" placeholder="เช่น HR 001/2569"></label>
+    <label class="f">วันที่ออกหนังสือ<input id="c-date" type="date"></label>
+    <label class="f">ออกให้เพื่อ<input id="c-purpose" list="dl-purpose" placeholder="เช่น ประกอบการขอสินเชื่อ"></label>
+    <label class="chk"><input id="c-allow" type="checkbox" checked><span>แสดงค่าน้ำมันและค่าโทรศัพท์<small>แยกรายการ และรวมเป็นรายได้ต่อเดือน</small></span></label>
+  </div>
+  <datalist id="dl-purpose"><option value="ประกอบการขอสินเชื่อกับธนาคาร"><option value="ประกอบการขอวีซ่า"><option value="ประกอบการเช่าที่พักอาศัย"><option value="ประกอบการสมัครบัตรเครดิต"></datalist>
+  <h3 class="no-print">หัวจดหมายและผู้ลงนาม (บันทึกแยกแต่ละบริษัท)</h3>
+  <div class="grid no-print">
+    <label class="f" style="grid-column:1/-1">ที่อยู่บริษัท<input id="c-addr" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"></label>
+    <label class="f">เลขประจำตัวผู้เสียภาษี<input id="c-tax"></label>
+    <label class="f">โทรศัพท์<input id="c-tel"></label>
+    <label class="f">ชื่อผู้ลงนาม<input id="c-signer"></label>
+    <label class="f">ตำแหน่งผู้ลงนาม<input id="c-signpos" placeholder="เช่น ผู้จัดการฝ่ายบุคคล"></label>
+  </div>
+  <div class="row no-print"><button class="btn primary" id="c-print" type="button">พิมพ์หนังสือรับรอง</button><span class="hint" id="c-note"></span></div>
+  <div class="letterwrap"><article class="letter" id="c-letter"></article></div>
 </section>
 
 <!-- ผู้ใช้ -->
@@ -475,7 +521,7 @@ const emp=id=>S.employees.find(e=>e.id===id);
 function flash(el,text,ok=true){el.className='msg '+(ok?'ok':'err');el.textContent=text;clearTimeout(el._t);el._t=setTimeout(()=>{el.textContent='';el.className=''},3500)}
 
 /* ---------- tabs ---------- */
-const tabs=['employees','holidays','records','payroll','slips','users'];
+const tabs=['employees','holidays','records','payroll','slips','cert','users'];
 let curTab='employees';
 function show(t){if(!tabs.includes(t))t='employees';if(!S&&t!=='users')return showWelcome();$('tab-welcome').hidden=true;document.querySelector('nav.tabs').hidden=false;curTab=t;tabs.forEach(x=>{$('tab-'+x).hidden=x!==t});
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
@@ -502,7 +548,8 @@ function renderEmployees(){
   $('emp-table').innerHTML=`<thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>แผนก / ตำแหน่ง</th><th>วันเริ่มงาน</th><th>รอบจ่าย</th><th class="n">เงินเดือน</th><th class="n">ค่าน้ำมัน</th><th class="n">ค่าโทรศัพท์</th><th>บัญชี</th><th></th></tr></thead><tbody>${
   S.employees.length?'':`<tr><td colspan="10">ยังไม่มีพนักงานใน${esc(st.company)} เริ่มเพิ่มคนแรกจากฟอร์มด้านบน</td></tr>`}${
   S.employees.map(e=>`<tr><td>${esc(e.id)}</td><td>${esc(e.name)}</td><td>${esc(e.dept)} · ${esc(e.pos)}</td><td>${e.start?thDate(e.start)+` <span class="hint">(${tenure(e.start)})</span>`:'<span class="hint">ยังไม่ระบุ</span>'}</td><td>${cycleChip(e)}${e.sso===false?' <span class="pill t-absent">ไม่มีประกันสังคม</span>':''}</td><td class="n">${money(e.salary)}</td><td class="n">${money(e.fuel)}</td><td class="n">${money(e.phone)}</td><td>${esc(e.bank)}</td>
-  <td><button class="btn small" data-edit="${esc(e.id)}">แก้ไข</button> <button class="btn small danger" data-del="${esc(e.id)}">ลบ</button></td></tr>`).join('')}</tbody>`;
+  <td><button class="btn small" data-edit="${esc(e.id)}">แก้ไข</button> <button class="btn small" data-certemp="${esc(e.id)}">หนังสือรับรอง</button> <button class="btn small danger" data-del="${esc(e.id)}">ลบ</button></td></tr>`).join('')}</tbody>`;
+  $('emp-table').querySelectorAll('[data-certemp]').forEach(b=>b.onclick=()=>{certEmp=b.dataset.certemp;show('cert')});
   $('emp-table').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const e=emp(b.dataset.edit);editing=e.id;
     ['id','name','dept','pos','start','salary','fuel','phone','bank'].forEach(k=>$('e-'+k).value=e[k]??'');$('e-cycle').value=e.cycle||'monthly';$('e-sso').checked=e.sso!==false;$('e-id').disabled=true;$('e-save').textContent='บันทึกการแก้ไข';$('e-cancel').hidden=false;$('e-name').focus()});
   $('emp-table').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>{b.classList.remove('armed');b.textContent='ลบ'},3000);return}
@@ -749,6 +796,40 @@ $('sl-month').onchange=renderSlips;$('sl-round').onchange=()=>{roundList(+$('sl-
 const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 if(framed){$('print-btn').hidden=true;$('print-note').hidden=false}
 $('print-btn').onclick=()=>window.print();
+addEventListener('beforeprint',()=>document.querySelectorAll('section.panel').forEach(p=>p.classList.toggle('print-target',p.id==='tab-'+curTab)));
+/* ---------- salary certificate ---------- */
+function bahtText(n){n=Math.round((+n||0)*100)/100;if(n===0)return 'ศูนย์บาทถ้วน';
+  const D=['','หนึ่ง','สอง','สาม','สี่','ห้า','หก','เจ็ด','แปด','เก้า'],P=['','สิบ','ร้อย','พัน','หมื่น','แสน'];
+  const rd=x=>{let out='';const str=String(x);const len=str.length;for(let i=0;i<len;i++){const d=+str[i],pos=len-i-1;if(!d)continue;
+      if(pos===0&&d===1&&len>1)out+='เอ็ด';else if(pos===1&&d===2)out+='ยี่';else if(pos===1&&d===1)out+='';else out+=D[d];out+=P[pos]}return out};
+  const rdAll=x=>{if(x<1000000)return rd(x);return rdAll(Math.floor(x/1000000))+'ล้าน'+(x%1000000?rd(x%1000000):'')};
+  const b=Math.floor(n),st=Math.round((n-b)*100);return (b?rdAll(b)+'บาท':'')+(st?rd(st)+'สตางค์':'ถ้วน')}
+const thLong=d=>d?new Date(d+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}):'';
+let certEmp=null;
+const certLetter=()=>{st.letter=st.letter||{};return st.letter};
+function renderCert(){const sel=$('c-emp');const keep=certEmp||sel.value;sel.innerHTML=S.employees.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join('');
+  if(S.employees.some(e=>e.id===keep))sel.value=keep;certEmp=null;
+  const L=certLetter();$('c-addr').value=L.addr||'';$('c-tax').value=L.tax||'';$('c-tel').value=L.tel||'';$('c-signer').value=L.signer||'';$('c-signpos').value=L.signpos||'';
+  if(!$('c-date').value)$('c-date').value=now.toISOString().slice(0,10);
+  $('c-print').hidden=framed;renderLetter()}
+function renderLetter(){const e=emp($('c-emp').value),L=certLetter(),box=$('c-letter');
+  if(!e){box.innerHTML='<p>ยังไม่มีพนักงานในบริษัทนี้ เพิ่มพนักงานที่หน้า พนักงาน ก่อน</p>';$('c-note').textContent='';return}
+  const miss=t=>`<span class="miss">${t}</span>`,allow=$('c-allow').checked,total=e.salary+(allow?(e.fuel||0)+(e.phone||0):0);
+  const name=($('c-title').value||'')+e.name,idno=$('c-idno').value.trim(),purpose=$('c-purpose').value.trim();
+  const lacks=[!e.start&&'วันเริ่มงาน',!e.pos&&'ตำแหน่ง',!L.signer&&'ชื่อผู้ลงนาม'].filter(Boolean);
+  $('c-note').textContent=lacks.length?'ยังไม่มี: '+lacks.join(', ')+' (กรอกที่หน้าพนักงานหรือช่องด้านบน)':'';
+  const tenureTxt=e.start?tenure(e.start):'';
+  box.innerHTML=`<div class="lh"><b>${esc(st.company)}</b>${L.addr?`<small>${esc(L.addr)}</small>`:''}${L.tax||L.tel?`<small>${L.tax?'เลขประจำตัวผู้เสียภาษี '+esc(L.tax):''}${L.tax&&L.tel?' · ':''}${L.tel?'โทร. '+esc(L.tel):''}</small>`:''}</div>
+   <div class="meta"><span>${$('c-no').value.trim()?'เลขที่ '+esc($('c-no').value.trim()):''}</span><span>วันที่ ${thLong($('c-date').value)}</span></div>
+   <h1>หนังสือรับรองเงินเดือน</h1>
+   <p>หนังสือฉบับนี้ออกให้เพื่อรับรองว่า <b>${esc(name)}</b>${idno?` เลขประจำตัวประชาชน/หนังสือเดินทาง ${esc(idno)}`:''} เป็นพนักงานของ${esc(st.company)} เริ่มปฏิบัติงานตั้งแต่วันที่ ${e.start?thLong(e.start):miss('(วันเริ่มงาน)')} จนถึงปัจจุบัน${tenureTxt?` รวมอายุงาน ${tenureTxt}`:''} ปัจจุบันดำรงตำแหน่ง ${e.pos?esc(e.pos):miss('(ตำแหน่ง)')}${e.dept?` สังกัด${esc(e.dept)}`:''} ได้รับเงินเดือนเดือนละ ${money(e.salary)} บาท (${bahtText(e.salary)})</p>
+   ${allow&&((e.fuel||0)+(e.phone||0))>0?`<table><tr><td>เงินเดือน</td><td class="n">${money(e.salary)}</td><td>บาท</td></tr>${e.fuel?`<tr><td>ค่าน้ำมัน</td><td class="n">${money(e.fuel)}</td><td>บาท</td></tr>`:''}${e.phone?`<tr><td>ค่าโทรศัพท์</td><td class="n">${money(e.phone)}</td><td>บาท</td></tr>`:''}<tr class="t"><td>รวมรายได้ต่อเดือน</td><td class="n">${money(total)}</td><td>บาท</td></tr></table>
+   <p>รวมรายได้ต่อเดือนทั้งสิ้น ${money(total)} บาท (${bahtText(total)})</p>`:''}
+   <p>${purpose?`หนังสือรับรองฉบับนี้ออกให้เพื่อ${esc(purpose.replace(/^เพื่อ/,''))} `:''}จึงออกหนังสือรับรองฉบับนี้ไว้เป็นหลักฐาน</p>
+   <div class="sign">ขอแสดงความนับถือ<br><br><br>ลงชื่อ ......................................................<br>( ${L.signer?esc(L.signer):miss('ชื่อผู้ลงนาม')} )<br>${L.signpos?esc(L.signpos):''}<br>${esc(st.company)}<br><span class="stamp">ประทับตราบริษัท</span></div>`}
+['c-emp','c-title','c-date','c-allow'].forEach(i=>$(i).onchange=renderLetter);['c-idno','c-no','c-purpose'].forEach(i=>$(i).oninput=renderLetter);
+[['c-addr','addr'],['c-tax','tax'],['c-tel','tel'],['c-signer','signer'],['c-signpos','signpos']].forEach(([i,k])=>{$(i).oninput=()=>{certLetter()[k]=$(i).value.trim();renderLetter()};$(i).onchange=()=>save()});
+$('c-print').onclick=()=>window.print();
 
 /* ---------- users & backup ---------- */
 let rolesUnsub=null,roles={};
@@ -838,7 +919,7 @@ async function onUser(u){stopData();
   if(r.role==='owner')rolesUnsub=fdb.collection('roles').onSnapshot(snap=>{roles={};snap.docs.forEach(d=>roles[d.id]=d.data());if(curTab==='users'&&started)renderUsers()},()=>{})}
 
 /* ---------- init ---------- */
-function render(t){({employees:renderEmployees,holidays:renderHolidays,records:renderRecords,payroll:renderPayroll,slips:()=>{renderPicker($('slip-picker'),'slip');renderSlips()},users:renderUsers})[t]()}
+function render(t){({employees:renderEmployees,holidays:renderHolidays,records:renderRecords,payroll:renderPayroll,slips:()=>{renderPicker($('slip-picker'),'slip');renderSlips()},cert:renderCert,users:renderUsers})[t]()}
 function startApp(){useCompany(localGet(CUR_KEY));$('auth').hidden=true;$('app').hidden=false;$('me').textContent=ME.name;setSync(MODE==='local'?'demo':'ok');
   $('demoNote').hidden=MODE!=='local';$('logout').hidden=MODE==='local';
   $('today').textContent='วันนี้ '+now.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
